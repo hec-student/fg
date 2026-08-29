@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>منابر العلم | منصة التحول الرقمي</title>
+
+<!-- Firebase -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+
+import {
+  getFirestore,
+  collection,
+  addDoc,
+  getDocs,
+  deleteDoc,
+  doc,
+  updateDoc,
+  setDoc,
+  getDoc,
+  onSnapshot,
+  query,
+  orderBy,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+
+
+/* =========================================================
+   FIREBASE CONFIG
+   ضع بيانات مشروع Firebase الخاص بك هنا
+   ========================================================= */
+
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT.firebasestorage.app",
+  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+  appId: "YOUR_APP_ID"
+};
+
+
+/* =========================================================
+   FIREBASE INITIALIZATION
+   ========================================================= */
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const googleProvider = new GoogleAuthProvider();
+
+window.firebaseApp = app;
+window.firebaseAuth = auth;
+window.firebaseDB = db;
+
+
+/* =========================================================
+   GLOBAL DATA
+   ========================================================= */
+
+let currentUser = null;
+let currentProfile = null;
+
+let children = [];
+let teachers = [];
+let groups = [];
+let messages = [];
+
+let currentSection = "dashboard";
+let currentLanguage = localStorage.getItem("language") || "ar";
+
+
+/* =========================================================
+   TRANSLATIONS
+   ========================================================= */
+
+const translations = {
+
+ar: {
+
+title:"منابر العلم",
+subtitle:"منصة التحول الرقمي للمؤسسات",
+login:"تسجيل الدخول",
+loginGoogle:"الدخول باستخدام Google",
+director:"المديرة",
+teacher:"المربية",
+dashboard:"الرئيسية",
+children:"التلاميذ",
+teachers:"المربيات",
+groups:"الأفواج",
+activities:"نشاط التلاميذ",
+reports:"التقارير",
+messages:"التواصل",
+settings:"الإعدادات",
+logout:"تسجيل الخروج",
+welcome:"مرحباً بكِ في منابر العلم 👋",
+directorWelcome:"إدارة الروضة ومتابعة العمل اليومي",
+teacherWelcome:"تسجيل ومتابعة أنشطة الأطفال",
+totalChildren:"عدد التلاميذ",
+totalTeachers:"عدد المربيات",
+totalGroups:"عدد الأفواج",
+completion:"نسبة الإنجاز",
+today:"اليوم",
+addChild:"إضافة تلميذ",
+addTeacher:"إضافة مربية",
+addGroup:"إضافة فوج",
+search:"بحث...",
+name:"الاسم",
+age:"العمر",
+group:"الفوج",
+parent:"ولي الأمر",
+email:"البريد الإلكتروني",
+status:"الحالة",
+actions:"الإجراءات",
+present:"حاضر",
+absent:"غائب",
+active:"نشطة",
+delete:"حذف",
+edit:"تعديل",
+save:"حفظ",
+cancel:"إلغاء",
+childActivities:"نشاط كل تلميذ في اليوم",
+attendance:"الحضور",
+hands:"غسل الأيدي",
+food:"الإطعام",
+lesson:"تقديم الدرس",
+break:"الاستراحة",
+other:"النشاطات الأخرى",
+dailyReport:"التقرير اليومي",
+send:"إرسال",
+messagePlaceholder:"اكتب رسالة...",
+noData:"لا توجد بيانات",
+language:"اللغة",
+arabic:"العربية",
+english:"English",
+darkMode:"الوضع الليلي",
+lightMode:"الوضع النهاري",
+directorSection:"قسم المديرة",
+teacherSection:"قسم المربية",
+allDone:"تم الإنجاز",
+notDone:"لم يتم",
+loggedInAs:"مسجل الدخول باسم",
+deleteConfirm:"هل أنت متأكد من الحذف؟",
+saved:"تم الحفظ بنجاح",
+error:"حدث خطأ",
+googleError:"تعذر تسجيل الدخول عبر Google",
+morning:"صباح الخير",
+reportSent:"تم تحديث التقرير",
+chooseGroup:"اختر الفوج",
+addNewGroup:"اسم الفوج الجديد",
+studentAdded:"تمت إضافة التلميذ",
+teacherAdded:"تمت إضافة المربية",
+noMessages:"لا توجد رسائل بعد",
+online:"متصل",
+offline:"غير متصل",
+profile:"الملف الشخصي",
+role:"الصلاحية",
+date:"التاريخ",
+completed:"مكتمل",
+progress:"التقدم"
+
+},
+
+en: {
+
+title:"Manaber Al-Elm",
+subtitle:"Digital Transformation Platform",
+login:"Login",
+loginGoogle:"Sign in with Google",
+director:"Director",
+teacher:"Teacher",
+dashboard:"Dashboard",
+children:"Children",
+teachers:"Teachers",
+groups:"Groups",
+activities:"Children Activities",
+reports:"Reports",
+messages:"Communication",
+settings:"Settings",
+logout:"Logout",
+welcome:"Welcome to Manaber Al-Elm 👋",
+directorWelcome:"Manage the kindergarten and monitor daily work",
+teacherWelcome:"Record and monitor children's daily activities",
+totalChildren:"Children",
+totalTeachers:"Teachers",
+totalGroups:"Groups",
+completion:"Completion",
+today:"Today",
+addChild:"Add Child",
+addTeacher:"Add Teacher",
+addGroup:"Add Group",
+search:"Search...",
+name:"Name",
+age:"Age",
+group:"Group",
+parent:"Parent",
+email:"Email",
+status:"Status",
+actions:"Actions",
+present:"Present",
+absent:"Absent",
+active:"Active",
+delete:"Delete",
+edit:"Edit",
+save:"Save",
+cancel:"Cancel",
+childActivities:"Daily Activities",
+attendance:"Attendance",
+hands:"Hand Washing",
+food:"Food",
+lesson:"Lesson",
+break:"Break",
+other:"Other Activities",
+dailyReport:"Daily Report",
+send:"Send",
+messagePlaceholder:"Write a message...",
+noData:"No data",
+language:"Language",
+arabic:"العربية",
+english:"English",
+darkMode:"Dark Mode",
+lightMode:"Light Mode",
+directorSection:"Director Section",
+teacherSection:"Teacher Section",
+allDone:"Completed",
+notDone:"Not completed",
+loggedInAs:"Logged in as",
+deleteConfirm:"Are you sure?",
+saved:"Saved successfully",
+error:"An error occurred",
+googleError:"Google sign-in failed",
+morning:"Good morning",
+reportSent:"Report updated",
+chooseGroup:"Choose group",
+addNewGroup:"New group name",
+studentAdded:"Child added",
+teacherAdded:"Teacher added",
+noMessages:"No messages yet",
+online:"Online",
+offline:"Offline",
+profile:"Profile",
+role:"Role",
+date:"Date",
+completed:"Completed",
+progress:"Progress"
+
+}
+
+};
+
+
+function t(key){
+return translations[currentLanguage][key] || key;
+}
+
+
+/* =========================================================
+   LANGUAGE
+   ========================================================= */
+
+function setLanguage(lang){
+
+currentLanguage = lang;
+
+localStorage.setItem("language",lang);
+
+document.documentElement.lang = lang;
+document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+
+renderApp();
+
+}
+
+window.setLanguage = setLanguage;
+
+
+/* =========================================================
+   AUTHENTICATION
+   ========================================================= */
+
+window.loginGoogle = async function(){
+
+try{
+
+await signInWithPopup(auth,googleProvider);
+
+}catch(error){
+
+console.error(error);
+
+alert(t("googleError"));
+
+}
+
+};
+
+
+window.logout = async function(){
+
+try{
+
+await signOut(auth);
+
+}catch(error){
+
+console.error(error);
+
+}
+
+};
+
+
+/* =========================================================
+   AUTH STATE
+   ========================================================= */
+
+onAuthStateChanged(auth,async user=>{
+
+if(!user){
+
+currentUser = null;
+currentProfile = null;
+
+showLogin();
+
+return;
+
+}
+
+currentUser = user;
+
+await loadUserProfile(user);
+
+});
+
+
+/* =========================================================
+   USER PROFILE
+   ========================================================= */
+
+async function loadUserProfile(user){
+
+const ref = doc(db,"users",user.uid);
+
+const snap = await getDoc(ref);
+
+if(snap.exists()){
+
+currentProfile = snap.data();
+
+}else{
+
+/*
+  أول مستخدم يتم إنشاؤه كمديرة.
+  يمكنك تغيير الصلاحية من Firestore.
+*/
+
+currentProfile = {
+
+name:user.displayName || "User",
+email:user.email,
+photo:user.photoURL || "",
+role:"director",
+createdAt:serverTimestamp()
+
+};
+
+await setDoc(ref,currentProfile);
+
+}
+
+await loadAllData();
+
+renderApp();
+
+}
+
+
+/* =========================================================
+   LOAD DATABASE
+   ========================================================= */
+
+async function loadAllData(){
+
+children = [];
+teachers = [];
+groups = [];
+messages = [];
+
+try{
+
+const childSnapshot =
+await getDocs(collection(db,"children"));
+
+childSnapshot.forEach(item=>{
+
+children.push({
+id:item.id,
+...item.data()
+});
+
+});
+
+
+const teacherSnapshot =
+await getDocs(collection(db,"teachers"));
+
+teacherSnapshot.forEach(item=>{
+
+teachers.push({
+id:item.id,
+...item.data()
+});
+
+});
+
+
+const groupSnapshot =
+await getDocs(collection(db,"groups"));
+
+groupSnapshot.forEach(item=>{
+
+groups.push({
+id:item.id,
+...item.data()
+});
+
+});
+
+
+const messageSnapshot =
+await getDocs(
+query(
+collection(db,"messages"),
+orderBy("createdAt","asc")
+)
+);
+
+messageSnapshot.forEach(item=>{
+
+messages.push({
+id:item.id,
+...item.data()
+});
+
+});
+
+}catch(error){
+
+console.error(error);
+
+}
+
+}
+
+
+/* =========================================================
+   MAIN APP
+   ========================================================= */
+
+function showLogin(){
+
+document.body.innerHTML = `
+
+<div class="login-screen">
+
+<div class="login-decoration d1"></div>
+<div class="login-decoration d2"></div>
+
+<div class="login-card">
+
+<div class="logo-big">
+🎓
+</div>
+
+<h1>${t("title")}</h1>
+
+<p>${t("subtitle")}</p>
+
+<div class="login-info">
+🏫
+</div>
+
+<h2>${t("login")}</h2>
+
+<p class="muted">
+${t("welcome")}
+</p>
+
+<button class="google-button"
+onclick="loginGoogle()">
+
+<span class="google-icon">G</span>
+
+${t("loginGoogle")}
+
+</button>
+
+<div class="language-switch">
+
+<button
+class="${currentLanguage==="ar"?"selected":""}"
+onclick="setLanguage('ar')">
+العربية
+</button>
+
+<button
+class="${currentLanguage==="en"?"selected":""}"
+onclick="setLanguage('en')">
+English
+</button>
+
+</div>
+
+</div>
+
+</div>
+
+`;
+
+}
+
+
+function renderApp(){
+
+if(!currentUser){
+
+showLogin();
+
+return;
+
+}
+
+document.body.innerHTML = createApplication();
+
+bindEvents();
+
+renderCurrentSection();
+
+}
+
+
+/* =========================================================
+   APPLICATION HTML
+   ========================================================= */
+
+function createApplication(){
+
+const isDirector =
+currentProfile?.role === "director";
+
+return `
+
+<div class="app">
+
+<header class="topbar">
+
+<div class="brand">
+
+<div class="brand-icon">🎓</div>
+
+<div>
+
+<strong>${t("title")}</strong>
+
+<small>${t("subtitle")}</small>
+
+</div>
+
+</div>
+
+
+<div class="top-actions">
+
+<button class="icon-button"
+onclick="toggleTheme()">
+🌙
+</button>
+
+<button class="language-button"
+onclick="changeLanguage()">
+
+${currentLanguage==="ar" ? "EN" : "ع"}
+
+</button>
+
+
+<div class="profile-mini">
+
+<img
+src="${currentUser.photoURL || ""}"
+onerror="this.style.display='none'"
+>
+
+<div>
+
+<strong>
+${currentUser.displayName || currentProfile.name}
+</strong>
+
+<small>
+${isDirector ? t("director") : t("teacher")}
+</small>
+
+</div>
+
+</div>
+
+</div>
+
+</header>
+
+
+<div class="layout">
+
+<aside class="sidebar">
+
+<div class="side-role">
+
+<div class="role-avatar">
+${isDirector ? "👩‍💼" : "👩‍🏫"}
+</div>
+
+<div>
+
+<strong>
+${isDirector ? t("directorSection") : t("teacherSection")}
+</strong>
+
+<small>${t("online")}</small>
+
+</div>
+
+</div>
+
+
+<nav>
+
+<button
+class="nav-item active"
+data-section="dashboard"
+onclick="navigate('dashboard')">
+
+<span>🏠</span>
+${t("dashboard")}
+
+</button>
+
+
+${!isDirector ? `
+
+<button
+class="nav-item"
+data-section="activities"
+onclick="navigate('activities')">
+
+<span>☑️</span>
+${t("activities")}
+
+</button>
+
+` : `
+
+<button
+class="nav-item"
+data-section="children"
+onclick="navigate('children')">
+
+<span>👧</span>
+${t("children")}
+
+</button>
+
+
+<button
+class="nav-item"
+data-section="teachers"
+onclick="navigate('teachers')">
+
+<span>👩‍🏫</span>
+${t("teachers")}
+
+</button>
+
+
+<button
+class="nav-item"
+data-section="groups"
+onclick="navigate('groups')">
+
+<span>👥</span>
+${t("groups")}
+
+</button>
+
+
+<button
+class="nav-item"
+data-section="reports"
+onclick="navigate('reports')">
+
+<span>📊</span>
+${t("reports")}
+
+</button>
+
+`}
+
+
+<button
+class="nav-item"
+data-section="messages"
+onclick="navigate('messages')">
+
+<span>💬</span>
+${t("messages")}
+
+</button>
+
+
+<button
+class="nav-item"
+data-section="settings"
+onclick="navigate('settings')">
+
+<span>⚙️</span>
+${t("settings")}
+
+</button>
+
+</nav>
+
+
+<button class="logout-button"
+onclick="logout()">
+
+🚪 ${t("logout")}
+
+</button>
+
+</aside>
+
+
+<main class="main-content">
+
+<div id="content"></div>
+
+</main>
+
+</div>
+
+</div>
+
+`;
+
+}
+
+
+/* =========================================================
+   EVENTS
+   ========================================================= */
+
+function bindEvents(){
+
+const searchInput =
+document.getElementById("globalSearch");
+
+if(searchInput){
+
+searchInput.addEventListener("input",()=>{
+renderCurrentSection();
+});
+
+}
+
+}
+
+
+/* =========================================================
+   NAVIGATION
+   ========================================================= */
+
+window.navigate = function(section){
+
+currentSection = section;
+
+document.querySelectorAll(".nav-item")
+.forEach(button=>{
+
+button.classList.toggle(
+"active",
+button.dataset.section===section
+);
+
+});
+
+renderCurrentSection();
+
+};
+
+
+function renderCurrentSection(){
+
+const content =
+document.getElementById("content");
+
+if(!content)return;
+
+switch(currentSection){
+
+case "dashboard":
+content.innerHTML=dashboardHTML();
+break;
+
+case "activities":
+content.innerHTML=activitiesHTML();
+break;
+
+case "children":
+content.innerHTML=childrenHTML();
+break;
+
+case "teachers":
+content.innerHTML=teachersHTML();
+break;
+
+case "groups":
+content.innerHTML=groupsHTML();
+break;
+
+case "reports":
+content.innerHTML=reportsHTML();
+break;
+
+case "messages":
+content.innerHTML=messagesHTML();
+break;
+
+case "settings":
+content.innerHTML=settingsHTML();
+break;
+
+}
+
+}
+
+
+/* =========================================================
+   DASHBOARD
+   ========================================================= */
+
+function dashboardHTML(){
+
+const total =
+children.length;
+
+const totalTeachers =
+teachers.length;
+
+const totalGroups =
+groups.length;
+
+const completed =
+calculateCompletion();
+
+return `
+
+<div class="page-header">
+
+<div>
+
+<h1>${t("welcome")}</h1>
+
+<p>
+${currentProfile?.role==="director"
+?t("directorWelcome")
+:t("teacherWelcome")}
+</p>
+
+</div>
+
+<div class="date-box">
+📅 ${new Date().toLocaleDateString(
+currentLanguage==="ar" ? "ar-DZ" : "en-US",
+{
+weekday:"long",
+year:"numeric",
+month:"long",
+day:"numeric"
+}
+)}
+</div>
+
+</div>
+
+
+<div class="stat-grid">
+
+<div class="stat-card blue">
+
+<div class="stat-symbol">👧</div>
+
+<div>
+
+<span>${t("totalChildren")}</span>
+
+<strong>${total}</strong>
+
+</div>
+
+</div>
+
+
+<div class="stat-card pink">
+
+<div class="stat-symbol">👩‍🏫</div>
+
+<div>
+
+<span>${t("totalTeachers")}</span>
+
+<strong>${totalTeachers}</strong>
+
+</div>
+
+</div>
+
+
+<div class="stat-card purple">
+
+<div class="stat-symbol">👥</div>
+
+<div>
+
+<span>${t("totalGroups")}</span>
+
+<strong>${totalGroups}</strong>
+
+</div>
+
+</div>
+
+
+<div class="stat-card green">
+
+<div class="stat-symbol">📈</div>
+
+<div>
+
+<span>${t("completion")}</span>
+
+<strong>${completed}%</strong>
+
+</div>
+
+</div>
+
+</div>
+
+
+<div class="dashboard-grid">
+
+<div class="panel">
+
+<div class="panel-header">
+
+<div>
+
+<h2>📊 ${t("progress")}</h2>
+
+<p>${t("dailyReport")}</p>
+
+</div>
+
+</div>
+
+<div class="big-progress">
+
+<div class="progress-circle"
+style="--progress:${completed}%">
+
+<strong>${completed}%</strong>
+
+</div>
+
+<div>
+
+<h3>${t("completion")}</h3>
+
+<p>
+${completed >= 80
+?t("allDone")
+:t("notDone")}
+</p>
+
+</div>
+
+</div>
+
+</div>
+
+
+<div class="panel">
+
+<div class="panel-header">
+
+<h2>⚡ ${t("actions")}</h2>
+
+</div>
+
+<div class="quick-actions">
+
+${currentProfile?.role==="director" ? `
+
+<button onclick="navigate('children')">
+👧 ${t("addChild")}
+</button>
+
+<button onclick="navigate('teachers')">
+👩‍🏫 ${t("addTeacher")}
+</button>
+
+<button onclick="navigate('groups')">
+👥 ${t("addGroup")}
+</button>
+
+<button onclick="navigate('reports')">
+📊 ${t("dailyReport")}
+</button>
+
+` : `
+
+<button onclick="navigate('activities')">
+☑️ ${t("activities")}
+</button>
+
+<button onclick="navigate('messages')">
+💬 ${t("messages")}
+</button>
+
+`}
+
+</div>
+
+</div>
+
+</div>
+
+`;
+
+}
+
+
+/* =========================================================
+   CHILD ACTIVITIES
+   ========================================================= */
+
+function activitiesHTML(){
+
+if(!children.length){
+
+return emptyState(
+"👧",
+t("noData")
+);
+
+}
+
+return `
+
+<div class="page-header">
+
+<div>
+
+<h1>☑️ ${t("childActivities")}</h1>
+
+<p>${t("teacherWelcome")}</p>
+
+</div>
+
+<select
+class="select"
+id="activityGroup"
+onchange="renderActivitiesCards()">
+
+<option value="all">${t("chooseGroup")}</option>
+
+${groups.map(g=>`
+
+<option value="${g.id}">
+${g.name}
+</option>
+
+`).join("")}
+
+</select>
+
+</div>
+
+
+<div id="activityCards">
+
+${activityCardsHTML("all")}
+
+</div>
+
+`;
+
+}
+
+
+function activityCardsHTML(groupId){
+
+const filtered =
+groupId==="all"
+?children
+:children.filter(c=>c.groupId===groupId);
+
+return `
+
+<div class="children-grid">
+
+${filtered.map(child=>`
+
+<div class="child-activity-card">
+
+<div class="child-heading">
+
+<div class="child-avatar">
+👧
+</div>
+
+<div>
+
+<strong>${child.name}</strong>
+
+<small>
+${child.age || "-"} ${currentLanguage==="ar"?"سنوات":"years"}
+</small>
+
+</div>
+
+</div>
+
+
+<div class="activity-list">
+
+${activityDefinitions.map(activity=>{
+
+const key =
+activity.key+"_"+todayKey()+"_"+child.id;
+
+const done =
+localStorage.getItem(key)==="true";
+
+return `
+
+<button
+class="activity-row ${done?"done":""}"
+onclick="toggleActivity('${child.id}','${activity.key}',this)">
+
+<span class="activity-icon">
+${activity.icon}
+</span>
+
+<span>
+${t(activity.key)}
+</span>
+
+<span class="activity-check">
+${done?"✓":"○"}
+</span>
+
+</button>
+
+`;
+
+}).join("")}
+
+</div>
+
+</div>
+
+`).join("")}
+
+</div>
+
+`;
+
+}
+
+
+window.renderActivitiesCards=function(){
+
+const select =
+document.getElementById("activityGroup");
+
+const container =
+document.getElementById("activityCards");
+
+if(!select || !container)return;
+
+container.innerHTML =
+activityCardsHTML(select.value);
+
+};
+
+
+const activityDefinitions=[
+
+{
+key:"attendance",
+icon:"✅"
+},
+
+{
+key:"hands",
+icon:"🧼"
+},
+
+{
+key:"food",
+icon:"🍎"
+},
+
+{
+key:"lesson",
+icon:"📚"
+},
+
+{
+key:"break",
+icon:"😴"
+},
+
+{
+key:"other",
+icon:"🎨"
+}
+
+];
+
+
+function todayKey(){
+
+return new Date().toISOString().slice(0,10);
+
+}
+
+
+window.toggleActivity=function(
+childId,
+activityKey,
+element
+){
+
+const key =
+activityKey+"_"+todayKey()+"_"+childId;
+
+const done =
+localStorage.getItem(key)==="true";
+
+localStorage.setItem(
+key,
+String(!done)
+);
+
+element.classList.toggle("done",!done);
+
+element.querySelector(".activity-check").textContent =
+!done ? "✓" : "○";
+
+renderDashboardStats();
+
+};
+
+
+/* =========================================================
+   CHILDREN
+   ========================================================= */
+
+function childrenHTML(){
+
+return `
+
+<div class="page-header">
+
+<div>
+
+<h1>👧 ${t("children")}</h1>
+
+<p>${t("directorWelcome")}</p>
+
+</div>
+
+<button
+class="primary-button"
+onclick="openChildModal()">
+
+＋ ${t("addChild")}
+
+</button>
+
+</div>
+
+
+<div class="toolbar">
+
+<input
+id="childSearch"
+class="search-input"
+placeholder="${t("search")}"
+oninput="filterChildren()"
+>
+
+</div>
+
+
+<div class="panel">
+
+<div class="table-container">
+
+<table>
+
+<thead>
+
+<tr>
+
+<th>${t("name")}</th>
+<th>${t("age")}</th>
+<th>${t("group")}</th>
+<th>${t("parent")}</th>
+<th>${t("status")}</th>
+<th>${t("actions")}</th>
+
+</tr>
+
+</thead>
+
+<tbody id="childrenTable">
+
+${childrenRows()}
+
+</tbody>
+
+</table>
+
+</div>
+
+</div>
+
+`;
+
+}
+
+
+function childrenRows(){
+
+return children.map(child=>`
+
+<tr>
+
+<td>
+
+<div class="table-person">
+
+<div>👧</div>
+
+<strong>${child.name}</strong>
+
+</div>
+
+</td>
+
+<td>${child.age || "-"}</td>
+
+<td>${getGroupName(child.groupId)}</td>
+
+<td>${child.parent || "-"}</td>
+
+<td>
+
+<span class="badge ${
+child.present ? "success" : "danger"
+}">
+
+${child.present
+?t("present")
+:t("absent")}
+
+</span>
+
+</td>
+
+<td>
+
+<button
+class="small-button"
+onclick="toggleChildAttendance('${child.id}')">
+
+${child.present
+?t("absent")
+:t("present")}
+
+</button>
+
+<button
+class="delete-button"
+onclick="removeChild('${child.id}')">
+
+${t("delete")}
+
+</button>
+
+</td>
+
+</tr>
+
+`).join("");
+
+}
+
+
+window.filterChildren=function(){
+
+const value =
+document.getElementById("childSearch")
+.value.toLowerCase();
+
+document.getElementById("chi
